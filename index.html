@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vokabeln">
+<meta name="theme-color" content="#12141a">
+<title>Vokabel-Audio-Trainer</title>
+<style>
+:root{--bg:#12141a;--card:#1c1f28;--ink:#eef0f4;--mute:#9aa1b2;--acc:#e5383b;--ok:#2ec27e;--line:#2d3142}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg);color:var(--ink)}
+body{margin:0;font:16px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif;padding:calc(12px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));-webkit-text-size-adjust:100%}
+main{max-width:640px;margin:0 auto}
+h1{font-size:26px;line-height:1.1;margin:8px 0 4px}
+p.sub{color:var(--mute);margin:0 0 16px;font-size:14px}
+label{display:block;font-size:14px;color:var(--mute);margin:0 0 4px}
+textarea,select,input[type=number]{width:100%;font:16px/1.4 inherit;font-family:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+textarea{min-height:180px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:15px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
+.full{grid-column:1/-1}
+.chk{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;min-height:44px}
+.chk input{width:22px;height:22px;accent-color:var(--acc)}
+button{font:600 17px/1 inherit;font-family:inherit;border:0;border-radius:12px;min-height:48px;padding:0 16px;color:var(--ink);background:var(--card);border:1px solid var(--line);cursor:pointer}
+button.main{width:100%;background:var(--acc);border-color:var(--acc);color:#fff;font-size:20px;min-height:60px}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #6aa9ff;outline-offset:2px}
+.info{font-size:14px;color:var(--mute);margin:6px 0 0}
+.err{color:#ff8a8a;font-size:15px;margin:10px 0}
+details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;font-size:14px;color:var(--mute)}
+details pre{white-space:pre-wrap;color:var(--ink);font-size:13px}
+summary{cursor:pointer;color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.val{color:var(--ink);float:right}
+#run{display:none}
+.top{display:flex;justify-content:space-between;align-items:center;margin:4px 0 12px;font-size:15px;color:var(--mute)}
+.pill{padding:6px 12px;border-radius:99px;background:var(--card);border:1px solid var(--line);color:var(--ink);font-size:15px}
+.pill.listen{background:var(--acc);border-color:var(--acc);color:#fff}
+.pill.ans{background:var(--ok);border-color:var(--ok);color:#06210f}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px 18px;text-align:center;min-height:46vh;display:flex;flex-direction:column;justify-content:center;gap:10px}
+#q{font-size:26px;line-height:1.25}
+#a{font-size:56px;line-height:1.15;font-weight:600}
+#py{font-size:24px;color:#ffd166}
+#tr{font-size:18px;color:var(--mute)}
+.hid{visibility:hidden}
+.meter{height:10px;background:var(--line);border-radius:99px;overflow:hidden;margin:14px 0}
+.meter i{display:block;height:100%;width:0;background:var(--ok);transition:width .06s linear}
+.ctrl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ctrl button{min-height:60px}
+#again{background:#3a2a10;border-color:#7a5512;color:#ffd166}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000c;color:#fff;padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<section id="setup">
+  <h1>Vokabel-Audio-Trainer</h1>
+  <p class="sub">Frage anhören, laut antworten, Lösung hören. Freihändig, solange der Bildschirm an bleibt.</p>
+
+  <label for="deck">Vokabeln (Format C, D oder „汉字 | pinyin | deutsch | english“)</label>
+  <textarea id="deck" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+  <div class="row" style="margin-top:8px">
+    <label class="chk" style="margin:0"><input type="file" id="file" accept=".txt,.csv,.tsv,text/plain" style="font-size:14px;color:var(--mute)"></label>
+  </div>
+  <p class="info" id="info"></p>
+  <details><summary>Welche Formate gehen?</summary>
+<pre>Format D (Tab-getrennt):
+收银机	shōuyínjī	cash register
+
+Format C (Blöcke, Lautschrift wird ignoriert):
+24. 收银机 – Registrierkasse
+shōuyínjī
+schou-jin-dschi
+
+Mit | oder ; (Deutsch und Englisch zusammen):
+收银机 | shōuyínjī | Registrierkasse | cash register</pre>
+  Fehlt Deutsch, wird Englisch gefragt und umgekehrt.</details>
+
+  <div class="grid">
+    <div class="full">
+      <label for="dir">Richtung</label>
+      <select id="dir">
+        <option value="de-zh">Deutsch → Chinesisch</option>
+        <option value="en-zh">Englisch → Chinesisch</option>
+        <option value="zh-de">Chinesisch → Deutsch</option>
+        <option value="zh-en">Chinesisch → Englisch</option>
+      </select>
+    </div>
+    <div class="full">
+      <label for="mode">Warten auf Antwort</label>
+      <select id="mode">
+        <option value="mic">Mikrofon: wartet, bis ich fertig gesprochen habe</option>
+        <option value="fix">Feste Pause (ohne Mikrofon)</option>
+      </select>
+    </div>
+    <div>
+      <label for="maxWait">Max. Wartezeit (s)</label>
+      <input type="number" id="maxWait" min="2" max="30" step="1" value="8" inputmode="numeric">
+    </div>
+    <div>
+      <label for="silence">Stille = fertig (ms)</label>
+      <input type="number" id="silence" min="300" max="3000" step="100" value="900" inputmode="numeric">
+    </div>
+    <div>
+      <label for="pause">Feste Pause (s)</label>
+      <input type="number" id="pause" min="1" max="20" step="0.5" value="4" inputmode="decimal">
+    </div>
+    <div>
+      <label for="rep">Lösung wiederholen</label>
+      <select id="rep"><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option></select>
+    </div>
+    <div class="full">
+      <label for="sens">Mikrofon-Empfindlichkeit <span class="val" id="sensV"></span></label>
+      <input type="range" id="sens" min="1" max="10" step="1" value="5">
+    </div>
+    <div>
+      <label for="rateZh">Tempo Chinesisch <span class="val" id="rateZhV"></span></label>
+      <input type="range" id="rateZh" min="0.5" max="1.2" step="0.05" value="0.85">
+    </div>
+    <div>
+      <label for="rateQ">Tempo DE/EN <span class="val" id="rateQV"></span></label>
+      <input type="range" id="rateQ" min="0.5" max="1.3" step="0.05" value="1">
+    </div>
+    <div class="full">
+      <label for="gap">Pause bis zur nächsten Karte (s)</label>
+      <input type="number" id="gap" min="0" max="10" step="0.5" value="1.5" inputmode="decimal">
+    </div>
+    <div class="full">
+      <label for="vZh">Stimme Chinesisch</label>
+      <select id="vZh"></select>
+    </div>
+    <div>
+      <label for="vDe">Stimme Deutsch</label>
+      <select id="vDe"></select>
+    </div>
+    <div>
+      <label for="vEn">Stimme Englisch</label>
+      <select id="vEn"></select>
+    </div>
+    <label class="chk full"><input type="checkbox" id="shuffle" checked> Zufällige Reihenfolge</label>
+    <label class="chk full"><input type="checkbox" id="hide" checked> Lösung erst nach der Pause anzeigen</label>
+    <label class="chk full"><input type="checkbox" id="keepMic"> Mikrofon dauerhaft offen (schneller, Sprachausgabe evtl. leiser)</label>
+  </div>
+
+  <p class="err" id="err"></p>
+  <button class="main" id="start">Start</button>
+</section>
+
+<section id="run">
+  <div class="top"><span id="count">0 / 0</span><span class="pill" id="status">Bereit</span></div>
+  <div class="card">
+    <div id="q"></div>
+    <div id="a"></div>
+    <div id="py"></div>
+    <div id="tr"></div>
+  </div>
+  <div class="meter" aria-hidden="true"><i id="lvl"></i></div>
+  <div class="ctrl">
+    <button id="again">↺ Nochmal</button>
+    <button id="skip">Weiter ⏭</button>
+    <button id="pauseBtn">Pause ⏸</button>
+    <button id="stop">Stopp ■</button>
+  </div>
+  <p class="info" id="runInfo"></p>
+</section>
+
+</main>
+<div id="toast"></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('vt_'+k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('vt_'+k, JSON.stringify(v)); }catch(e){} }
+};
+
+const SAMPLE = `收银机 | shōuyínjī | Registrierkasse | cash register
+那个 | nà ge | das da | that one
+超市 | chāoshì | Supermarkt | supermarket
+便宜 | piányi | billig | cheap
+排队 | pái duì | Schlange stehen | to queue
+我想买这个 | wǒ xiǎng mǎi zhège | Ich möchte das hier kaufen | I want to buy this`;
+
+const FIELDS = ['deck','dir','mode','maxWait','silence','pause','rep','sens','rateZh','rateQ','gap','vZh','vDe','vEn','shuffle','hide','keepMic'];
+
+/* ---------- Einstellungen laden / speichern ---------- */
+function restore(){
+  for(const f of FIELDS){
+    const el = $(f), v = store.get(f, null);
+    if(v === null) continue;
+    if(el.type === 'checkbox') el.checked = !!v; else el.value = v;
+  }
+  if(!$('deck').value.trim()) $('deck').value = SAMPLE;
+}
+function save(){
+  for(const f of FIELDS){ const el = $(f); store.set(f, el.type === 'checkbox' ? el.checked : el.value); }
+}
+function labels(){
+  $('sensV').textContent = $('sens').value;
+  $('rateZhV').textContent = (+$('rateZh').value).toFixed(2);
+  $('rateQV').textContent = (+$('rateQ').value).toFixed(2);
+}
+
+/* ---------- Parser ---------- */
+const CJK = /[\u3400-\u9fff]/;
+const NUMLINE = /^\s*\d+\s*[.)]\s*(.+?)\s+[–—-]\s+(.+)$/;
+function parse(text){
+  const lines = text.split(/\r?\n/);
+  const cards = [];
+  for(let i = 0; i < lines.length; i++){
+    const line = lines[i].trim();
+    if(!line) continue;
+    let m;
+    if(line.includes('\t')){
+      const p = line.split('\t').map(s => s.trim()).filter(Boolean);
+      if(!CJK.test(p[0])) continue;
+      cards.push({zh: p[0], py: p[1] || '', de: '', en: p.slice(2).join(' ')});
+    } else if((m = line.match(NUMLINE)) && CJK.test(m[1])){
+      const c = {zh: m[1].trim(), py: '', de: m[2].trim(), en: ''};
+      const next = (lines[i+1] || '').trim();
+      if(next && !NUMLINE.test(next) && !CJK.test(next)){
+        c.py = next; i++;
+        const lau = (lines[i+1] || '').trim();
+        if(lau && !NUMLINE.test(lau) && !CJK.test(lau)) i++; // Lautschrift überspringen
+      }
+      cards.push(c);
+    } else if(/[|;]/.test(line)){
+      const p = line.split(/[|;]/).map(s => s.trim());
+      if(!CJK.test(p[0])) continue;
+      cards.push({zh: p[0], py: p[1] || '', de: p[2] || '', en: p[3] || ''});
+    }
+  }
+  return cards.filter(c => c.zh && (c.de || c.en));
+}
+function showInfo(){
+  const n = parse($('deck').value).length;
+  $('info').textContent = n ? n + ' Karten erkannt' : 'Keine Karten erkannt – Format prüfen';
+}
+
+/* ---------- Stimmen ---------- */
+let voices = [];
+function fillVoices(){
+  voices = speechSynthesis.getVoices();
+  const fill = (id, pre) => {
+    const s = $(id), cur = s.value || store.get(id, '');
+    const list = voices.filter(v => v.lang.toLowerCase().replace('_','-').startsWith(pre));
+    s.innerHTML = '<option value="">Automatisch</option>' + list.map(v => `<option value="${esc(v.voiceURI)}">${esc(v.name)} (${esc(v.lang)})</option>`).join('');
+    if([...s.options].some(o => o.value === cur)) s.value = cur;
+  };
+  fill('vZh', 'zh'); fill('vDe', 'de'); fill('vEn', 'en');
+}
+function pickVoice(lang){
+  const id = lang.startsWith('zh') ? $('vZh').value : lang.startsWith('de') ? $('vDe').value : $('vEn').value;
+  if(id){ const v = voices.find(v => v.voiceURI === id); if(v) return v; }
+  const L = lang.toLowerCase();
+  return voices.find(v => v.lang.toLowerCase().replace('_','-') === L)
+      || voices.find(v => v.lang.toLowerCase().startsWith(L.slice(0,2))) || null;
+}
+let keepUtt = null; // Safari: Referenz halten, sonst feuert onend manchmal nicht
+function speak(text, lang){
+  return new Promise(res => {
+    if(!text || run.stop || run.skip){ res(); return; }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang;
+    u.rate = lang.startsWith('zh') ? +$('rateZh').value : +$('rateQ').value;
+    const v = pickVoice(lang); if(v) u.voice = v;
+    let done = false;
+    const fin = () => { if(done) return; done = true; clearInterval(chk); clearTimeout(t); res(); };
+    u.onend = fin; u.onerror = fin;
+    const t = setTimeout(fin, 3000 + text.length * (lang.startsWith('zh') ? 500 : 130) / u.rate);
+    const chk = setInterval(() => { if(run.stop || run.skip){ speechSynthesis.cancel(); fin(); } }, 100);
+    keepUtt = u;
+    speechSynthesis.speak(u);
+  });
+}
+
+/* ---------- Mikrofon / Sprech-Erkennung ---------- */
+let ac = null, stream = null, src = null, an = null;
+async function micOn(){
+  if(stream) return;
+  stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}});
+  if(ac.state !== 'running') await ac.resume();
+  src = ac.createMediaStreamSource(stream);
+  an = ac.createAnalyser(); an.fftSize = 1024;
+  src.connect(an);
+}
+function micOff(){
+  if(!stream) return;
+  stream.getTracks().forEach(t => t.stop());
+  try{ src.disconnect(); }catch(e){}
+  stream = src = an = null;
+  $('lvl').style.width = '0';
+}
+function level(buf){
+  an.getFloatTimeDomainData(buf);
+  let s = 0; for(let i = 0; i < buf.length; i++) s += buf[i]*buf[i];
+  return Math.sqrt(s / buf.length);
+}
+async function listen(){
+  await micOn();
+  const buf = new Float32Array(an.fftSize);
+  const sens = +$('sens').value;
+  const factor = 4 - sens * 0.25;          // 3.75 … 1.5
+  const minAbs = 0.012 - sens * 0.0009;    // 0.0111 … 0.003
+  const maxWait = +$('maxWait').value * 1000;
+  const silence = +$('silence').value;
+  // Grundrauschen messen
+  let floor = 0, n = 0; const t0 = Date.now();
+  while(Date.now() - t0 < 250){ floor += level(buf); n++; await sleep(25); }
+  const thr = Math.max(floor / n * factor, minAbs);
+  let speaking = false, voiced = 0, lastVoice = 0, start = Date.now();
+  while(true){
+    if(run.stop || run.skip) return 'skip';
+    if(run.paused){ await holdIfPaused(); speaking = false; voiced = 0; start = Date.now(); continue; }
+    const r = level(buf), now = Date.now();
+    $('lvl').style.width = Math.min(100, r / thr * 50) + '%';
+    if(r > thr){
+      voiced += 30; lastVoice = now;
+      if(voiced >= 120 && !speaking){ speaking = true; setStatus('Höre zu …', 'listen'); }
+    } else if(!speaking) voiced = Math.max(0, voiced - 15);
+    if(speaking && now - lastVoice > silence) return 'speech';
+    if(!speaking && now - start > maxWait) return 'timeout';
+    if(speaking && now - start > maxWait + 15000) return 'speech';
+    await sleep(30);
+  }
+}
+
+/* ---------- Bildschirm wach halten ---------- */
+let wl = null;
+async function lockScreen(){
+  try{ if('wakeLock' in navigator) wl = await navigator.wakeLock.request('screen'); }catch(e){ wl = null; }
+  $('runInfo').textContent = wl ? '' : 'Tipp: Falls das Display ausgeht – Einstellungen › Anzeige & Helligkeit › Automatische Sperre › Nie.';
+}
+document.addEventListener('visibilitychange', () => {
+  if(run && !run.stop && document.visibilityState === 'visible') lockScreen();
+});
+
+/* ---------- Ablauf ---------- */
+let run = {stop: true, skip: false, paused: false};
+function setStatus(t, cls){ const s = $('status'); s.textContent = t; s.className = 'pill' + (cls ? ' ' + cls : ''); }
+function setCount(){ $('count').textContent = (run.done + 1) + ' / ' + (run.done + run.queue.length + 1) + (run.again ? '  ·  ↺ ' + run.again : ''); }
+async function holdIfPaused(){ while(run.paused && !run.stop) await sleep(100); }
+async function wait(ms){ const end = Date.now() + ms; while(Date.now() < end){ if(run.stop || run.skip) return; await sleep(50); } await holdIfPaused(); }
+let toastT;
+function toast(t){ const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => e.style.opacity = 0, 1400); }
+
+function plan(c){
+  const d = $('dir').value;
+  const nat = d.startsWith('de') || d.endsWith('de')
+    ? (c.de ? [c.de, 'de-DE'] : [c.en, 'en-US'])
+    : (c.en ? [c.en, 'en-US'] : [c.de, 'de-DE']);
+  return d.endsWith('zh')
+    ? {q: nat[0], qL: nat[1], a: c.zh, aL: 'zh-CN', toZh: true}
+    : {q: c.zh, qL: 'zh-CN', a: nat[0], aL: nat[1], toZh: false};
+}
+function render(c, p, reveal){
+  const hide = $('hide').checked && !reveal;
+  $('q').textContent = p.toZh ? p.q : '';
+  $('a').textContent = c.zh;
+  $('py').textContent = c.py;
+  $('tr').textContent = p.toZh ? '' : p.a;
+  $('a').classList.toggle('hid', p.toZh && hide);
+  $('py').classList.toggle('hid', hide);
+  $('tr').classList.toggle('hid', hide);
+}
+
+async function doCard(c){
+  const p = plan(c);
+  render(c, p, false);
+  setCount();
+  await holdIfPaused();
+  setStatus('Frage');
+  await speak(p.q, p.qL);
+  if(run.stop || run.skip) return;
+
+  if($('mode').value === 'mic'){
+    await sleep(200);
+    setStatus('Deine Antwort', 'listen');
+    try{ await listen(); }
+    catch(e){ toast('Mikrofon nicht verfügbar – feste Pause'); await wait(+$('pause').value * 1000); }
+    if(!$('keepMic').checked){ micOff(); await sleep(250); }
+    $('lvl').style.width = '0';
+  } else {
+    setStatus('Pause');
+    await wait(+$('pause').value * 1000);
+  }
+  if(run.stop || run.skip) return;
+
+  render(c, p, true);
+  setStatus('Lösung', 'ans');
+  const reps = +$('rep').value;
+  for(let k = 0; k < reps; k++){
+    await speak(p.a, p.aL);
+    if(run.stop || run.skip) return;
+    if(k < reps - 1) await wait(700);
+  }
+  if(!p.toZh){ await wait(400); await speak(c.zh, 'zh-CN'); }
+  await wait(+$('gap').value * 1000);
+}
+
+async function start(){
+  $('err').textContent = '';
+  const cards = parse($('deck').value);
+  if(!cards.length){ $('err').textContent = 'Keine Karten erkannt.'; return; }
+  save();
+
+  // Audio im Klick freischalten (iOS)
+  ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+  ac.resume();
+  const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u);
+  fillVoices();
+
+  if($('mode').value === 'mic'){
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      $('err').textContent = 'Kein Mikrofonzugriff möglich. Die Seite muss über https geöffnet werden.'; return;
+    }
+    try{ await micOn(); }catch(e){
+      $('err').textContent = 'Mikrofon verweigert. In Safari: aA-Menü › Website-Einstellungen › Mikrofon › Erlauben.'; return;
+    }
+    if(!$('keepMic').checked) micOff();
+  }
+
+  const queue = cards.slice();
+  if($('shuffle').checked) for(let i = queue.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [queue[i], queue[j]] = [queue[j], queue[i]]; }
+  run = {stop: false, skip: false, paused: false, queue, done: 0, again: 0, cur: null, requeued: false};
+  $('setup').style.display = 'none';
+  $('run').style.display = 'block';
+  $('pauseBtn').textContent = 'Pause ⏸';
+  window.scrollTo(0, 0);
+  await lockScreen();
+
+  while(run.queue.length && !run.stop){
+    run.cur = run.queue.shift();
+    run.skip = false; run.requeued = false;
+    await doCard(run.cur);
+    if(run.stop) break;
+    run.done++;
+  }
+  micOff();
+  try{ wl && wl.release(); }catch(e){}
+  wl = null;
+  if(!run.stop){
+    setStatus('Fertig', 'ans');
+    $('q').textContent = 'Durchgang beendet';
+    $('a').textContent = '完成了！'; $('a').classList.remove('hid');
+    $('py').textContent = 'wánchéng le'; $('py').classList.remove('hid');
+    $('tr').textContent = run.done + ' Karten' + (run.again ? ', davon ' + run.again + ' wiederholt' : ''); $('tr').classList.remove('hid');
+    speak('完成了', 'zh-CN');
+  }
+}
+
+function stop(){
+  run.stop = true; run.paused = false;
+  speechSynthesis.cancel();
+  micOff();
+  try{ wl && wl.release(); }catch(e){}
+  wl = null;
+  $('run').style.display = 'none';
+  $('setup').style.display = 'block';
+}
+
+/* ---------- Events ---------- */
+$('start').addEventListener('click', start);
+$('stop').addEventListener('click', stop);
+$('skip').addEventListener('click', () => { run.skip = true; run.paused = false; $('pauseBtn').textContent = 'Pause ⏸'; speechSynthesis.cancel(); });
+$('again').addEventListener('click', () => {
+  if(!run.cur || run.requeued) return;
+  run.queue.push(run.cur); run.requeued = true; run.again++;
+  setCount(); toast('Kommt am Ende nochmal');
+});
+$('pauseBtn').addEventListener('click', () => {
+  run.paused = !run.paused;
+  $('pauseBtn').textContent = run.paused ? 'Fortsetzen ▶' : 'Pause ⏸';
+  if(run.paused) setStatus('Pausiert');
+});
+$('file').addEventListener('change', e => {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = () => { $('deck').value = r.result; showInfo(); save(); };
+  r.readAsText(f, 'utf-8');
+});
+$('deck').addEventListener('input', () => { showInfo(); save(); });
+for(const f of FIELDS) if(f !== 'deck') $(f).addEventListener('change', () => { labels(); save(); });
+for(const f of ['sens','rateZh','rateQ']) $(f).addEventListener('input', labels);
+
+restore(); labels(); showInfo();
+if('speechSynthesis' in window){
+  fillVoices();
+  speechSynthesis.addEventListener ? speechSynthesis.addEventListener('voiceschanged', fillVoices) : (speechSynthesis.onvoiceschanged = fillVoices);
+  setTimeout(fillVoices, 800);
+} else {
+  $('err').textContent = 'Dieser Browser hat keine Sprachausgabe.';
+}
+}
+</script>
+</body>
+</html>
